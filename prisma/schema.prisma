@@ -1,0 +1,594 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  avatarUrl    String?
+  status       String   @default("active")
+  isSuperadmin Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships             Membership[]
+  residents               Resident[]
+  reportComments          ReportComment[]
+  reportStatusChanges     ReportStatusHistory[]
+  announcements           Announcement[]
+  announcementReads       AnnouncementRead[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  auditLogs               AuditLog[]
+  sessions                Session[]
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  token        String   @unique
+  userId       String
+  tenantId     String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Tenant {
+  id           String   @id @default(uuid())
+  name         String
+  slug         String   @unique
+  rtLabel      String
+  rwLabel      String?
+  tagline      String   @default("Lingkungan Aman, Produktif, dan Berdaya")
+  slogan       String   @default("Layanan Aspirasi, Keluhan, dan Informasi Warga")
+  logoUrl      String?
+  leaderPhoto  String?
+  leaderName   String?
+  address      String?
+  village      String?
+  district     String?
+  city         String?
+  province     String?
+  postalCode   String?
+  phone        String?
+  timezone     String   @default("Asia/Jakarta")
+  status       String   @default("active")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  neighborhoodUnits NeighborhoodUnit[]
+  memberships       Membership[]
+  roles             Role[]
+  residents         Resident[]
+  permanentResidents PermanentResident[]
+  temporaryResidents TemporaryResident[]
+  reportCategories  ReportCategory[]
+  reports           Report[]
+  serviceTypes      ServiceType[]
+  serviceRequests   ServiceRequest[]
+  letterTemplates   LetterTemplate[]
+  issuedLetters     IssuedLetter[]
+  announcements     Announcement[]
+  programs          Program[]
+  businessProfiles  BusinessProfile[]
+  notifications     Notification[]
+  subscriptions     Subscription[]
+  invoices          Invoice[]
+  payments          Payment[]
+  auditLogs         AuditLog[]
+  settings          TenantSetting[]
+  files             StoredFile[]
+}
+
+model NeighborhoodUnit {
+  id           String  @id @default(uuid())
+  tenantId     String
+  unitType     String
+  parentUnitId String?
+  name         String
+  code         String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+model Role {
+  id          String  @id @default(uuid())
+  tenantId    String?
+  name        String
+  description String?
+
+  tenant          Tenant?          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships     Membership[]
+  rolePermissions RolePermission[]
+
+  @@index([tenantId])
+}
+
+model Permission {
+  id          String @id @default(uuid())
+  code        String @unique
+  description String
+
+  rolePermissions RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Membership {
+  id       String   @id @default(uuid())
+  tenantId String
+  userId   String
+  roleId   String
+  status   String   @default("active")
+  joinedAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+model Resident {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  userId             String?
+  fullName           String
+  nikEncrypted       String?
+  kkEncrypted        String?
+  nikLast4           String?
+  phone              String
+  email              String?
+  address            String
+  residentType       String    @default("tetap") // tetap | sementara
+  residencyStatus    String    @default("aktif") // aktif | pindah | nonaktif
+  moveInDate         DateTime  @default(now())
+  moveOutDate        DateTime?
+  verificationStatus String    @default("terverifikasi") // menunggu | terverifikasi | ditolak
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reports         Report[]
+  serviceRequests ServiceRequest[]
+  businessProfile BusinessProfile[]
+
+  @@index([tenantId, residentType])
+  @@index([tenantId, verificationStatus])
+}
+
+model PermanentResident {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  fullName           String
+  kkEncrypted        String?
+  kkLast4            String?
+  nikEncrypted       String?
+  nikLast4           String?
+  birthPlace         String?
+  birthDate          DateTime?
+  gender             String? // Laki-laki | Perempuan
+  educationLevel     String?
+  occupation         String?
+  phone              String?
+  address            String?
+  verificationStatus String    @default("menunggu") // menunggu | terverifikasi | ditolak
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, verificationStatus])
+}
+
+model TemporaryResident {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  fullName           String
+  nikEncrypted       String?
+  nikLast4           String?
+  phone              String?
+  address            String?
+  ktpUrl             String?
+  kkUrl              String?
+  moveInDate         DateTime  @default(now())
+  moveOutDate        DateTime?
+  verificationStatus String    @default("menunggu")
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, verificationStatus])
+}
+
+model ReportCategory {
+  id       String  @id @default(uuid())
+  tenantId String
+  name     String
+  isActive Boolean @default(true)
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  reports Report[]
+
+  @@unique([tenantId, name])
+}
+
+model Report {
+  id           String    @id @default(uuid())
+  tenantId     String
+  ticketNumber String
+  residentId   String?
+  categoryId   String
+  type         String    @default("keluhan") // keluhan | permohonan | aspirasi
+  title        String
+  description  String
+  locationText String?
+  priority     String    @default("sedang") // rendah | sedang | tinggi | darurat
+  status       String    @default("diajukan") // draft | diajukan | diverifikasi | diproses | menunggu_konfirmasi | selesai | ditolak | dibatalkan
+  assignedToId String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  resolvedAt   DateTime?
+
+  tenant        Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  resident      Resident?             @relation(fields: [residentId], references: [id], onDelete: SetNull)
+  category      ReportCategory        @relation(fields: [categoryId], references: [id])
+  statusHistory ReportStatusHistory[]
+  comments      ReportComment[]
+
+  @@unique([tenantId, ticketNumber])
+  @@index([tenantId, status])
+}
+
+model ReportStatusHistory {
+  id        String   @id @default(uuid())
+  tenantId  String
+  reportId  String
+  oldStatus String?
+  newStatus String
+  changedBy String
+  note      String?
+  createdAt DateTime @default(now())
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actor  User   @relation(fields: [changedBy], references: [id])
+
+  @@index([reportId])
+}
+
+model ReportComment {
+  id         String   @id @default(uuid())
+  tenantId   String
+  reportId   String
+  userId     String
+  body       String
+  visibility String   @default("publik") // publik | internal
+  createdAt  DateTime @default(now())
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([reportId])
+}
+
+model ServiceType {
+  id               String  @id @default(uuid())
+  tenantId         String
+  name             String
+  code             String
+  description      String?
+  requirementsJson String  @default("[]")
+  isActive         Boolean @default(true)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  serviceRequests ServiceRequest[]
+
+  @@unique([tenantId, code])
+}
+
+model ServiceRequest {
+  id            String    @id @default(uuid())
+  tenantId      String
+  requestNumber String
+  residentId    String
+  serviceTypeId String
+  purpose       String
+  formDataJson  String    @default("{}")
+  status        String    @default("diajukan") // diajukan | diverifikasi | disetujui | ditolak | selesai
+  notes         String?
+  submittedAt   DateTime  @default(now())
+  completedAt   DateTime?
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  resident     Resident      @relation(fields: [residentId], references: [id])
+  serviceType  ServiceType   @relation(fields: [serviceTypeId], references: [id])
+  issuedLetter IssuedLetter?
+
+  @@unique([tenantId, requestNumber])
+  @@index([tenantId, status])
+}
+
+model LetterTemplate {
+  id              String  @id @default(uuid())
+  tenantId        String
+  name            String
+  templateContent String
+  version         Int     @default(1)
+  isActive        Boolean @default(true)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model IssuedLetter {
+  id               String   @id @default(uuid())
+  tenantId         String
+  serviceRequestId String   @unique
+  letterNumber     String
+  templateVersion  Int      @default(1)
+  fileStorageKey   String?
+  approvedBy       String
+  issuedAt         DateTime @default(now())
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, letterNumber])
+}
+
+model Announcement {
+  id          String    @id @default(uuid())
+  tenantId    String
+  title       String
+  slug        String
+  category    String    @default("Umum")
+  content     String
+  isPriority  Boolean   @default(false)
+  status      String    @default("terbit") // draft | terbit | diarsipkan
+  publishedAt DateTime? @default(now())
+  createdBy   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  author User               @relation(fields: [createdBy], references: [id])
+  reads  AnnouncementRead[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, status])
+}
+
+model AnnouncementRead {
+  id             String   @id @default(uuid())
+  tenantId       String
+  announcementId String
+  userId         String
+  readAt         DateTime @default(now())
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId])
+}
+
+model Program {
+  id          String    @id @default(uuid())
+  tenantId    String
+  slug        String
+  name        String
+  category    String // cctv | ketahanan_pangan | wirausaha
+  description String
+  coverImage  String?
+  status      String    @default("aktif")
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  activities ProgramActivity[]
+  metrics    ProgramMetric[]
+
+  @@unique([tenantId, slug])
+}
+
+model ProgramActivity {
+  id           String   @id @default(uuid())
+  tenantId     String
+  programId    String
+  title        String
+  description  String?
+  activityDate DateTime @default(now())
+  status       String   @default("terjadwal")
+  createdBy    String?
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+}
+
+model ProgramMetric {
+  id          String   @id @default(uuid())
+  tenantId    String
+  programId   String
+  metricName  String
+  metricValue Float
+  unit        String
+  recordedAt  DateTime @default(now())
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+}
+
+model BusinessProfile {
+  id            String   @id @default(uuid())
+  tenantId      String
+  residentId    String?
+  businessName  String
+  ownerName     String
+  category      String
+  description   String
+  contactPublic String?
+  status        String   @default("aktif")
+  createdAt     DateTime @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  resident Resident? @relation(fields: [residentId], references: [id], onDelete: SetNull)
+}
+
+model Notification {
+  id         String    @id @default(uuid())
+  tenantId   String?
+  userId     String
+  type       String
+  title      String
+  body       String
+  entityType String?
+  entityId   String?
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model NotificationPreference {
+  id        String  @id @default(uuid())
+  userId    String
+  channel   String
+  isEnabled Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channel])
+}
+
+model Plan {
+  id              String  @id @default(uuid())
+  name            String  @unique
+  code            String  @unique
+  price           Int     @default(0)
+  billingInterval String  @default("monthly")
+  limitsJson      String  @default("{}")
+  featuresJson    String  @default("[]")
+  isActive        Boolean @default(true)
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  planId             String
+  status             String    @default("trial") // trial | active | past_due | suspended | canceled
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime  @default(now())
+  currentPeriodEnd   DateTime?
+  canceledAt         DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan     Plan      @relation(fields: [planId], references: [id])
+  invoices Invoice[]
+
+  @@index([tenantId])
+}
+
+model Invoice {
+  id             String    @id @default(uuid())
+  tenantId       String
+  subscriptionId String
+  invoiceNumber  String    @unique
+  subtotal       Int
+  taxAmount      Int       @default(0)
+  totalAmount    Int
+  currency       String    @default("IDR")
+  status         String    @default("unpaid")
+  dueAt          DateTime
+  paidAt         DateTime?
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+  payments     Payment[]
+}
+
+model Payment {
+  id                String    @id @default(uuid())
+  tenantId          String
+  invoiceId         String
+  provider          String
+  providerReference String?
+  amount            Int
+  status            String    @default("pending")
+  paidAt            DateTime?
+  createdAt         DateTime  @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  tenantId    String?
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadataJson String  @default("{}")
+  createdAt   DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+}
+
+model TenantSetting {
+  id               String   @id @default(uuid())
+  tenantId         String
+  settingKey       String
+  settingValueJson String   @default("{}")
+  updatedAt        DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, settingKey])
+}
+
+model StoredFile {
+  id           String   @id @default(uuid())
+  tenantId     String
+  storageKey   String   @unique
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  checksum     String?
+  uploadedBy   String?
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}

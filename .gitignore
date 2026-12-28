@@ -1,0 +1,26 @@
+﻿node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+
+.env
+.env.*
+!.env.example
+
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+.vercel/
+
+# Local database files
+prisma/*.db
+prisma/*.db-journal
+*.sqlite
+*.sqlite3
+
+# Uploaded files containing personal data
+public/uploads/

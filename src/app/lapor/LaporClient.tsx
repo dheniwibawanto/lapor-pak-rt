@@ -1,0 +1,202 @@
+"use client";
+
+import { useState } from "react";
+import { Megaphone, Send, CheckCircle2, Clock } from "lucide-react";
+import { formatTanggalIndonesia, REPORT_STATUS_LABELS } from "@/lib/utils";
+
+interface Category {
+  id: string;
+  name: string;
+}
+
+interface ReportItem {
+  id: string;
+  ticketNumber: string;
+  title: string;
+  type: string;
+  status: string;
+  priority: string;
+  categoryName: string;
+  locationText: string | null;
+  createdAt: string;
+}
+
+export function LaporClient({
+  categories,
+  initialReports,
+}: {
+  categories: Category[];
+  initialReports: ReportItem[];
+}) {
+  const [reports, setReports] = useState(initialReports);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [form, setForm] = useState({
+    type: "keluhan",
+    categoryId: categories[0]?.id ?? "",
+    title: "",
+    description: "",
+    locationText: "",
+    priority: "sedang",
+  });
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setMsg(null);
+    const res = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    const json = await res.json();
+    setSaving(false);
+    if (!res.ok) {
+      setMsg({ type: "err", text: json.error || "Gagal mengirim laporan" });
+      return;
+    }
+    const catName = categories.find((c) => c.id === form.categoryId)?.name ?? "Umum";
+    setReports([
+      {
+        id: json.data.id,
+        ticketNumber: json.data.ticketNumber,
+        title: json.data.title,
+        type: json.data.type,
+        status: json.data.status,
+        priority: json.data.priority,
+        categoryName: catName,
+        locationText: json.data.locationText,
+        createdAt: json.data.createdAt,
+      },
+      ...reports,
+    ]);
+    setMsg({ type: "ok", text: `Laporan terkirim! Nomor tiket: ${json.data.ticketNumber}` });
+    setForm({ ...form, title: "", description: "", locationText: "" });
+  }
+
+  return (
+    <div className="px-4 lg:px-8 pt-6 space-y-6">
+      <div>
+        <h1 className="text-xl font-extrabold flex items-center gap-2">
+          <Megaphone className="w-5 h-5 text-[#F01825]" />
+          Buat Laporan & Keluhan
+        </h1>
+        <p className="text-xs text-[#9fb7b2]">
+          Sampaikan pengaduan, permohonan, atau aspirasi Anda langsung ke pengurus RT
+        </p>
+      </div>
+
+      {msg && (
+        <div
+          className={`rounded-xl px-4 py-3 text-xs font-medium border ${
+            msg.type === "ok"
+              ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-200"
+              : "bg-red-950/60 border-red-500/40 text-red-200"
+          }`}
+        >
+          {msg.text}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="rounded-2xl bg-[#071e1a] border border-white/10 p-4 space-y-3">
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { v: "keluhan", l: "Keluhan" },
+            { v: "permohonan", l: "Permohonan" },
+            { v: "aspirasi", l: "Aspirasi" },
+          ].map((t) => (
+            <button
+              key={t.v}
+              type="button"
+              onClick={() => setForm({ ...form, type: t.v })}
+              className={`py-2 rounded-xl text-xs font-bold border ${
+                form.type === t.v
+                  ? "bg-[#7f1017] border-[#F01825] text-white"
+                  : "bg-[#03110F] border-white/10 text-[#9fb7b2]"
+              }`}
+            >
+              {t.l}
+            </button>
+          ))}
+        </div>
+
+        <select
+          required
+          value={form.categoryId}
+          onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+          className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white"
+        >
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+
+        <input
+          required
+          placeholder="Judul singkat laporan"
+          value={form.title}
+          onChange={(e) => setForm({ ...form, title: e.target.value })}
+          className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84]"
+        />
+
+        <input
+          placeholder="Lokasi kejadian (opsional)"
+          value={form.locationText}
+          onChange={(e) => setForm({ ...form, locationText: e.target.value })}
+          className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84]"
+        />
+
+        <textarea
+          required
+          rows={3}
+          placeholder="Jelaskan detail keluhan, permohonan, atau aspirasi Anda..."
+          value={form.description}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84]"
+        />
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full py-3 rounded-xl bg-[#F01825] hover:bg-[#d1121e] text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+        >
+          <Send className="w-4 h-4" />
+          {saving ? "Mengirim..." : "Kirim Laporan"}
+        </button>
+      </form>
+
+      <section className="space-y-2.5">
+        <h2 className="text-sm font-extrabold">Riwayat Laporan Terbaru</h2>
+        {reports.map((r) => (
+          <div key={r.id} className="rounded-2xl bg-[#071e1a] border border-white/10 p-4 space-y-1.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-mono text-[#9fb7b2]">{r.ticketNumber}</p>
+                <p className="font-bold text-sm">{r.title}</p>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                  r.status === "selesai"
+                    ? "bg-emerald-900/60 text-emerald-300 border border-emerald-500/30"
+                    : "bg-amber-900/60 text-amber-300 border border-amber-500/30"
+                }`}
+              >
+                {r.status === "selesai" ? (
+                  <CheckCircle2 className="w-3 h-3" />
+                ) : (
+                  <Clock className="w-3 h-3" />
+                )}
+                {REPORT_STATUS_LABELS[r.status] ?? r.status}
+              </span>
+            </div>
+            <p className="text-xs text-[#9fb7b2]">
+              {r.categoryName} · {formatTanggalIndonesia(r.createdAt)}
+            </p>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
