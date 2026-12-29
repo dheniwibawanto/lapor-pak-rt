@@ -125,6 +125,51 @@ function WargaContent() {
     loadData("tetap", q);
   }
 
+  const [editingTempId, setEditingTempId] = useState<string | null>(null);
+  const [editTempForm, setEditTempForm] = useState({ fullName: "", phone: "", address: "" });
+
+  function startEditTemp(r: TemporaryResidentItem) {
+    setEditingTempId(editingTempId === r.id ? null : r.id);
+    setMessage(null);
+    setEditTempForm({
+      fullName: r.fullName,
+      phone: r.phone ?? "",
+      address: r.address ?? "",
+    });
+  }
+
+  async function handleSaveEditTemp(id: string) {
+    setSaving(true);
+    setMessage(null);
+    const res = await fetch(`/api/warga-sementara/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "edit", ...editTempForm }),
+    });
+    const json = await res.json();
+    setSaving(false);
+    if (!res.ok) {
+      setMessage({ type: "err", text: json.error || "Gagal memperbarui data warga sementara" });
+      return;
+    }
+    setMessage({ type: "ok", text: `Data warga sementara "${json.data.fullName}" berhasil diperbarui.` });
+    setEditingTempId(null);
+    loadData("sementara", q);
+  }
+
+  async function handleDeleteTemp(id: string, name: string) {
+    if (!window.confirm(`Hapus data warga sementara "${name}" secara permanen?`)) return;
+    setMessage(null);
+    const res = await fetch(`/api/warga-sementara/${id}`, { method: "DELETE" });
+    const json = await res.json();
+    if (!res.ok) {
+      setMessage({ type: "err", text: json.error || "Gagal menghapus data warga sementara" });
+      return;
+    }
+    setMessage({ type: "ok", text: json.message || `Data warga sementara "${name}" berhasil dihapus.` });
+    loadData("sementara", q);
+  }
+
   const [tetapForm, setTetapForm] = useState({
     fullName: "",
     kk: "",
@@ -137,11 +182,13 @@ function WargaContent() {
     occupationOther: "",
     phone: "",
     address: "",
+    familyRole: "",
   });
 
   const [birthDay, setBirthDay] = useState("");
   const [birthMonth, setBirthMonth] = useState("");
   const [birthYear, setBirthYear] = useState("");
+  const [noNik, setNoNik] = useState(false);
 
   function updateBirthPart(d: string, m: string, y: string) {
     setBirthDay(d);
@@ -171,6 +218,7 @@ function WargaContent() {
     fullName: "",
     phone: "",
     address: "",
+    familyRole: "",
   });
   const [ktpFile, setKtpFile] = useState<File | null>(null);
   const [kkFile, setKkFile] = useState<File | null>(null);
@@ -222,10 +270,12 @@ function WargaContent() {
       occupationOther: "",
       phone: "",
       address: "",
+      familyRole: "",
     });
     setBirthDay("");
     setBirthMonth("");
     setBirthYear("");
+    setNoNik(false);
     setShowForm(false);
     loadData("tetap", q);
   }
@@ -259,7 +309,12 @@ function WargaContent() {
       type: "ok",
       text: `Data Warga Sementara "${json.fullName}" berhasil dikirim dan menunggu verifikasi Superadmin.`,
     });
-    setTempForm({ fullName: "", phone: "", address: "" });
+    setTempForm({
+  fullName: "",
+  phone: "",
+  address: "",
+  familyRole: "",
+});
     setKtpFile(null);
     setKkFile(null);
     setShowForm(false);
@@ -339,20 +394,34 @@ function WargaContent() {
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-white/90 block mb-1">NIK *</label>
+                <label className="text-xs font-semibold text-white/90 block mb-1">
+                  NIK {noNik ? "(opsional)" : "*"}
+                </label>
                 <input
-                  required
-                  minLength={16}
-                  placeholder="16 digit NIK (dienkripsi)"
+                  required={!noNik}
+                  disabled={noNik}
+                  minLength={noNik ? undefined : 16}
+                  placeholder={noNik ? "Belum memiliki NIK" : "16 digit NIK (dienkripsi)"}
                   maxLength={16}
-                  value={tetapForm.nik}
+                  value={noNik ? "" : tetapForm.nik}
                   onChange={(e) => setTetapForm({ ...tetapForm, nik: e.target.value.replace(/\D/g, "") })}
-                  className={`w-full rounded-xl bg-[#03110F] border px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84] ${
+                  className={`w-full rounded-xl bg-[#03110F] border px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84] disabled:opacity-50 ${
                     message?.type === "err" && message.field === "nik"
                       ? "border-[#F01825] ring-2 ring-[#F01825]/40 animate-pulse"
                       : "border-white/15"
                   }`}
                 />
+                <label className="inline-flex items-center gap-2 mt-1.5 text-[11px] text-[#9fb7b2] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={noNik}
+                    onChange={(e) => {
+                      setNoNik(e.target.checked);
+                      if (e.target.checked) setTetapForm({ ...tetapForm, nik: "" });
+                    }}
+                  />
+                  Belum memiliki NIK
+                </label>
                 {message?.type === "err" && message.field === "nik" && (
                   <p className="text-[11px] font-bold text-[#ff6b74] mt-1 animate-pulse">
                     ⚠ Periksa & perbaiki kolom NIK ini
@@ -496,6 +565,25 @@ function WargaContent() {
                 />
               </div>
             )}
+
+            <div>
+              <label className="text-xs font-semibold text-white/90 block mb-1">
+                Status dalam Keluarga (jika satu KK / sama nomor KK) *
+              </label>
+              <select
+                required
+                value={tetapForm.familyRole}
+                onChange={(e) => setTetapForm({ ...tetapForm, familyRole: e.target.value })}
+                className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white"
+              >
+                <option value="">Pilih status dalam keluarga</option>
+                <option value="Kepala Keluarga">Kepala Keluarga</option>
+                <option value="Istri">Istri</option>
+                <option value="Anak">Anak</option>
+                <option value="Orang Tua">Orang Tua</option>
+                <option value="Famili Lain">Famili Lain</option>
+              </select>
+            </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
@@ -762,32 +850,96 @@ function WargaContent() {
             {tempList.map((r) => (
               <div
                 key={`temp-${r.id}`}
-                className="rounded-2xl bg-[#071e1a] border border-amber-500/25 p-4 flex items-center justify-between gap-3"
+                className="rounded-2xl bg-[#071e1a] border border-amber-500/25 p-4 space-y-2"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="font-bold text-sm truncate">{r.fullName}</p>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-950 text-amber-300 border border-amber-500/40 shrink-0">
-                      Warga Sementara
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#9fb7b2] truncate">
-                    Alamat: {r.address || "-"}
-                  </p>
-                  {!r.isPublicView && (
-                    <p className="text-[11px] text-[#7b9993] mt-0.5">
-                      No. HP: {r.phone || "-"}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold text-sm truncate">{r.fullName}</p>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-950 text-amber-300 border border-amber-500/40 shrink-0">
+                        Warga Sementara
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#9fb7b2] truncate">
+                      Alamat: {r.address || "-"}
                     </p>
-                  )}
+                    {!r.isPublicView && (
+                      <p className="text-[11px] text-[#7b9993] mt-0.5">
+                        No. HP: {r.phone || "-"}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-900/60 text-emerald-300 border border-emerald-500/30">
+                      {r.verificationStatus === "selesai" ? (
+                        <CheckCircle2 className="w-3 h-3" />
+                      ) : (
+                        <Clock className="w-3 h-3" />
+                      )}
+                      {r.verificationStatus === "selesai" ? "Selesai" : "Menunggu"}
+                    </span>
+                    {!r.isPublicView && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => startEditTemp(r)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTemp(r.id, r.fullName)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-900/60 hover:bg-[#F01825] text-[11px] font-bold text-red-100"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-900/60 text-emerald-300 border border-emerald-500/30 shrink-0">
-                  {r.verificationStatus === "selesai" ? (
-                    <CheckCircle2 className="w-3 h-3" />
-                  ) : (
-                    <Clock className="w-3 h-3" />
-                  )}
-                  {r.verificationStatus === "selesai" ? "Selesai" : "Menunggu"}
-                </span>
+                {!r.isPublicView && editingTempId === r.id && (
+                  <div className="pt-2 border-t border-white/10 space-y-2">
+                    <div className="grid sm:grid-cols-3 gap-2">
+                      <input
+                        placeholder="Nama lengkap"
+                        value={editTempForm.fullName}
+                        onChange={(e) => setEditTempForm({ ...editTempForm, fullName: e.target.value })}
+                        className="rounded-xl bg-[#03110F] border border-white/15 px-3 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        placeholder="No. HP"
+                        value={editTempForm.phone}
+                        onChange={(e) => setEditTempForm({ ...editTempForm, phone: e.target.value })}
+                        className="rounded-xl bg-[#03110F] border border-white/15 px-3 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        placeholder="Alamat / Blok"
+                        value={editTempForm.address}
+                        onChange={(e) => setEditTempForm({ ...editTempForm, address: e.target.value })}
+                        className="rounded-xl bg-[#03110F] border border-white/15 px-3 py-1.5 text-xs text-white"
+                      />
+                    </div>
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setEditingTempId(null)}
+                        className="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-semibold"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => handleSaveEditTemp(r.id)}
+                        className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold disabled:opacity-60"
+                      >
+                        {saving ? "..." : "Simpan Perubahan"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>

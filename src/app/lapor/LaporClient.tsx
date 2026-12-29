@@ -21,6 +21,12 @@ interface ReportItem {
   createdAt: string;
 }
 
+const maskText = (val: string) => {
+  const s = val.trim();
+  if (s.length <= 4) return "*".repeat(Math.max(s.length, 3));
+  return `${s.slice(0, 2)}${"*".repeat(Math.min(s.length - 4, 8))}${s.slice(-2)}`;
+};
+
 export function LaporClient({
   categories,
   initialReports,
@@ -34,6 +40,8 @@ export function LaporClient({
   const [form, setForm] = useState({
     type: "keluhan",
     categoryId: categories[0]?.id ?? "",
+    reporterName: "",
+    reporterNik: "",
     title: "",
     description: "",
     locationText: "",
@@ -44,10 +52,18 @@ export function LaporClient({
     e.preventDefault();
     setSaving(true);
     setMsg(null);
+    const fullDescription = `[PELAPOR: ${form.reporterName.trim()} | NIK: ${form.reporterNik.trim()}]\n${form.description}`;
     const res = await fetch("/api/reports", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({
+        type: form.type,
+        categoryId: form.categoryId,
+        title: form.title,
+        description: fullDescription,
+        locationText: form.locationText,
+        priority: form.priority,
+      }),
     });
     const json = await res.json();
     setSaving(false);
@@ -70,8 +86,11 @@ export function LaporClient({
       },
       ...reports,
     ]);
-    setMsg({ type: "ok", text: `Laporan terkirim! Nomor tiket: ${json.data.ticketNumber}` });
-    setForm({ ...form, title: "", description: "", locationText: "" });
+    setMsg({
+      type: "ok",
+      text: `Laporan terkirim! Pelapor: ${maskText(form.reporterName)} (${maskText(form.reporterNik)}) • Nomor tiket: ${json.data.ticketNumber}`,
+    });
+    setForm({ ...form, reporterName: "", reporterNik: "", title: "", description: "", locationText: "" });
   }
 
   return (
@@ -132,6 +151,25 @@ export function LaporClient({
             </option>
           ))}
         </select>
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <input
+            required
+            placeholder="Nama Pelapor *"
+            value={form.reporterName}
+            onChange={(e) => setForm({ ...form, reporterName: e.target.value })}
+            className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84]"
+          />
+          <input
+            required
+            minLength={16}
+            maxLength={16}
+            placeholder="NIK Pelapor (16 digit) *"
+            value={form.reporterNik}
+            onChange={(e) => setForm({ ...form, reporterNik: e.target.value.replace(/\D/g, "") })}
+            className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84]"
+          />
+        </div>
 
         <input
           required

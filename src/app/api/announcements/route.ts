@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession, getDefaultTenant, canManageRt } from "@/lib/auth";
 import { announcementSchema } from "@/lib/validators";
@@ -10,7 +12,7 @@ export async function GET() {
 
   const items = await prisma.announcement.findMany({
     where: { tenantId, status: "terbit" },
-    orderBy: [{ isPriority: "desc" }, { publishedAt: "desc" }],
+    orderBy: [{ createdAt: "desc" }],
   });
   return NextResponse.json({ data: items });
 }
@@ -20,14 +22,53 @@ export async function POST(req: Request) {
   if (!session || (!canManageRt(session.roleName) && !session.isSuperadmin)) {
     return NextResponse.json({ error: "Hanya pengurus RT yang dapat membuat pengumuman" }, { status: 403 });
   }
-  const body = await req.json();
-  const parsed = announcementSchema.safeParse(body);
+
+  const contentType = req.headers.get("content-type") || "";
+  let title = "";
+  let category = "Umum";
+  let content = "";
+  let isPriority = false;
+  let publishedAt: string | null = null;
+  let attachmentUrl: string | null = null;
+
+  if (contentType.includes("multipart/form-data")) {
+    const fd = await req.formData();
+    title = String(fd.get("title") || "");
+    category = String(fd.get("category") || "Umum");
+    content = String(fd.get("content") || "");
+    isPriority = fd.get("isPriority") === "true";
+    publishedAt = fd.get("publishedAt") ? String(fd.get("publishedAt")) : null;
+    const file = fd.get("file");
+    if (file instanceof File && file.size > 0) {
+      const ext = path.extname(file.name) || ".bin";
+      const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+      const uploadDir = path.join(process.cwd(), "public", "uploads", "announcements");
+      await mkdir(uploadDir, { recursive: true });
+      const buf = Buffer.from(await file.arrayBuffer());
+      await writeFile(path.join(uploadDir, safeName), buf);
+      attachmentUrl = `/uploads/announcements/${safeName}`;
+    }
+  } else {
+    const body = await req.json();
+    title = body.title;
+    category = body.category ?? "Umum";
+    content = body.content;
+    isPriority = Boolean(body.isPriority);
+    publishedAt = body.publishedAt || null;
+  }
+
+  const parsed = announcementSchema.safeParse({ title, category, content, isPriority });
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Data pengumuman tidak valid" },
       { status: 400 }
     );
   }
+
+  const finalContent = attachmentUrl
+    ? `${parsed.data.content.trim()}\n[LAMPIRAN]${attachmentUrl}`
+    : parsed.data.content.trim();
+
   const slug = `${parsed.data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 50)}-${Date.now()}`;
   const created = await prisma.announcement.create({
     data: {
@@ -35,8 +76,9 @@ export async function POST(req: Request) {
       title: parsed.data.title.trim(),
       slug,
       category: parsed.data.category,
-      content: parsed.data.content.trim(),
+      content: finalContent,
       isPriority: parsed.data.isPriority,
+      publishedAt: publishedAt ? new Date(publishedAt) : new Date(),
       status: "terbit",
       createdBy: session.userId,
     },

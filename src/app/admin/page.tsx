@@ -8,6 +8,7 @@ import { UserManagement } from "./UserManagement";
 import { VerifyPermanentResidents } from "./VerifyPermanentResidents";
 import { VerifyTemporaryResidents } from "./VerifyTemporaryResidents";
 import { ProfileEditor } from "./ProfileEditor";
+import { AnnouncementEditor } from "./AnnouncementEditor";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function AdminPage() {
   }
 
   const tenantId = tenant?.id ?? "";
-  const [tenantsCount, residentsCount, pendingResidents, reports, subscription, permanentResidents, temporaryResidents] = await Promise.all([
+  const [tenantsCount, residentsCount, pendingResidents, reports, subscription, permanentResidents, temporaryResidents, announcements] = await Promise.all([
     prisma.tenant.count(),
     tenantId ? prisma.resident.count({ where: { tenantId } }) : 0,
     tenantId ? prisma.resident.count({ where: { tenantId, verificationStatus: "menunggu" } }) : 0,
@@ -69,6 +70,13 @@ export default async function AdminPage() {
       ? prisma.temporaryResident.findMany({
           where: { tenantId },
           orderBy: { createdAt: "desc" },
+          take: 50,
+        })
+      : [],
+    session?.isSuperadmin && tenantId
+      ? prisma.announcement.findMany({
+          where: { tenantId },
+          orderBy: [{ createdAt: "desc" }],
           take: 50,
         })
       : [],
@@ -125,6 +133,19 @@ export default async function AdminPage() {
         )}
 
         {session?.isSuperadmin && <ProfileEditor />}
+
+        {session?.isSuperadmin && (
+          <AnnouncementEditor
+            initialItems={announcements.map((a) => ({
+              id: a.id,
+              title: a.title,
+              category: a.category,
+              content: a.content,
+              isPriority: a.isPriority,
+              publishedAt: a.publishedAt ? a.publishedAt.toISOString() : null,
+            }))}
+          />
+        )}
 
         {session?.isSuperadmin && <UserManagement />}
 
