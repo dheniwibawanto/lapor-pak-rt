@@ -12,12 +12,20 @@ export default async function LaporPage() {
     : await getDefaultTenant();
 
   const tenantId = tenant?.id ?? "";
+  const isSuperadmin = Boolean(session?.isSuperadmin || session?.roleName === "ketua_rt");
   const [categories, reports] = tenantId
     ? await Promise.all([
         prisma.reportCategory.findMany({ where: { tenantId, isActive: true }, orderBy: { name: "asc" } }),
         prisma.report.findMany({
           where: { tenantId },
-          include: { category: { select: { name: true } } },
+          include: {
+            category: { select: { name: true } },
+            statusHistory: {
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: { note: true },
+            },
+          },
           orderBy: { createdAt: "desc" },
           take: 30,
         }),
@@ -37,7 +45,11 @@ export default async function LaporPage() {
           priority: r.priority,
           categoryName: r.category.name,
           locationText: r.locationText,
+          description: isSuperadmin
+            ? r.description
+            : r.description.replace(/^\[PELAPOR:[^\]]*\]\s*/i, ""),
           createdAt: r.createdAt.toISOString(),
+          latestNote: r.statusHistory[0]?.note ?? null,
         }))}
       />
     </AppShell>

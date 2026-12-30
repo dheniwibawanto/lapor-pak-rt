@@ -1,12 +1,12 @@
-import { describe, it, expect } from "vitest";
+﻿import { describe, it, expect } from "vitest";
 import { maskNik, formatRupiah } from "../utils";
 import { residentSchema, reportSchema } from "../validators";
 import { encryptSensitive, decryptSensitive } from "../crypto";
 
-describe("Lapor Pak RT 4 — Core helpers", () => {
+describe("Lapor Pak RT 4 â€” Core helpers", () => {
   it("masks NIK safely keeping only last 4 digits", () => {
-    expect(maskNik("1234")).toBe("••••••••••••1234");
-    expect(maskNik(null)).toBe("••••••••••••");
+    expect(maskNik("1234")).toBe("\u2022".repeat(12) + "1234");
+    expect(maskNik(null)).toBe("\u2022".repeat(12));
   });
 
   it("formats Rupiah in Indonesian locale", () => {
@@ -31,6 +31,7 @@ describe("Lapor Pak RT 4 — Core helpers", () => {
     expect(ok.success).toBe(true);
 
     const bad = residentSchema.safeParse({
+      reporterNik: "1234567890123456",
       fullName: "A",
       phone: "123",
       address: "Jl",
@@ -43,6 +44,7 @@ describe("Lapor Pak RT 4 — Core helpers", () => {
     const ok = reportSchema.safeParse({
       type: "keluhan",
       categoryId: "cat-1",
+      reporterNik: "1234567890123456",
       title: "Lampu jalan padam",
       description: "Lampu jalan di depan blok A padam sejak semalam.",
       priority: "tinggi",

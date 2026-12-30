@@ -27,11 +27,9 @@ interface RequestItem {
 
 export function LayananClient({
   serviceTypes,
-  residents,
   initialRequests,
 }: {
   serviceTypes: ServiceTypeItem[];
-  residents: ResidentOption[];
   initialRequests: RequestItem[];
 }) {
   const [requests, setRequests] = useState(initialRequests);
@@ -39,7 +37,7 @@ export function LayananClient({
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [form, setForm] = useState({
     serviceTypeId: serviceTypes[0]?.id ?? "",
-    residentId: residents[0]?.id ?? "",
+    nik: "",
     purpose: "",
   });
 
@@ -50,7 +48,11 @@ export function LayananClient({
     const res = await fetch("/api/services", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({
+        serviceTypeId: form.serviceTypeId,
+        nik: form.nik.trim(),
+        purpose: form.purpose,
+      }),
     });
     const json = await res.json();
     setSaving(false);
@@ -59,13 +61,12 @@ export function LayananClient({
       return;
     }
     const sName = serviceTypes.find((s) => s.id === form.serviceTypeId)?.name ?? "Surat";
-    const rName = residents.find((r) => r.id === form.residentId)?.fullName ?? "Warga";
     setRequests([
       {
         id: json.data.id,
         requestNumber: json.data.requestNumber,
         serviceName: sName,
-        residentName: rName,
+        residentName: json.residentName || "Warga",
         purpose: json.data.purpose,
         status: json.data.status,
         submittedAt: json.data.submittedAt,
@@ -73,7 +74,7 @@ export function LayananClient({
       ...requests,
     ]);
     setMsg({ type: "ok", text: `Permohonan terkirim! Nomor: ${json.data.requestNumber}` });
-    setForm({ ...form, purpose: "" });
+    setForm({ ...form, nik: "", purpose: "" });
   }
 
   return (
@@ -114,18 +115,15 @@ export function LayananClient({
           ))}
         </select>
 
-        <select
+        <input
           required
-          value={form.residentId}
-          onChange={(e) => setForm({ ...form, residentId: e.target.value })}
-          className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white"
-        >
-          {residents.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.fullName}
-            </option>
-          ))}
-        </select>
+          minLength={16}
+          maxLength={16}
+          placeholder="NIK Pemohon (16 digit, terdaftar warga tetap/sementara) *"
+          value={form.nik}
+          onChange={(e) => setForm({ ...form, nik: e.target.value.replace(/\D/g, "") })}
+          className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84]"
+        />
 
         <textarea
           required

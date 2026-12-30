@@ -18,7 +18,9 @@ interface ReportItem {
   priority: string;
   categoryName: string;
   locationText: string | null;
+  description?: string;
   createdAt: string;
+  latestNote?: string | null;
 }
 
 const maskText = (val: string) => {
@@ -35,6 +37,7 @@ export function LaporClient({
   initialReports: ReportItem[];
 }) {
   const [reports, setReports] = useState(initialReports);
+  const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [form, setForm] = useState({
@@ -59,6 +62,7 @@ export function LaporClient({
       body: JSON.stringify({
         type: form.type,
         categoryId: form.categoryId,
+        reporterNik: form.reporterNik.trim(),
         title: form.title,
         description: fullDescription,
         locationText: form.locationText,
@@ -71,7 +75,9 @@ export function LaporClient({
       setMsg({ type: "err", text: json.error || "Gagal mengirim laporan" });
       return;
     }
-    const catName = categories.find((c) => c.id === form.categoryId)?.name ?? "Umum";
+    const catName =
+      categories.find((c) => c.id === form.categoryId)?.name ??
+      (form.type === "aspirasi" ? "Aspirasi" : "Keluhan");
     setReports([
       {
         id: json.data.id,
@@ -82,6 +88,7 @@ export function LaporClient({
         priority: json.data.priority,
         categoryName: catName,
         locationText: json.data.locationText,
+        description: form.description,
         createdAt: json.data.createdAt,
       },
       ...reports,
@@ -101,7 +108,7 @@ export function LaporClient({
           Buat Laporan & Keluhan
         </h1>
         <p className="text-xs text-[#9fb7b2]">
-          Sampaikan pengaduan, permohonan, atau aspirasi Anda langsung ke pengurus RT
+          Sampaikan keluhan atau aspirasi Anda langsung ke pengurus RT
         </p>
       </div>
 
@@ -118,10 +125,9 @@ export function LaporClient({
       )}
 
       <form onSubmit={handleSubmit} className="rounded-2xl bg-[#071e1a] border border-white/10 p-4 space-y-3">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {[
             { v: "keluhan", l: "Keluhan" },
-            { v: "permohonan", l: "Permohonan" },
             { v: "aspirasi", l: "Aspirasi" },
           ].map((t) => (
             <button
@@ -138,19 +144,6 @@ export function LaporClient({
             </button>
           ))}
         </div>
-
-        <select
-          required
-          value={form.categoryId}
-          onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-          className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white"
-        >
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
 
         <div className="grid sm:grid-cols-2 gap-3">
           <input
@@ -189,7 +182,7 @@ export function LaporClient({
         <textarea
           required
           rows={3}
-          placeholder="Jelaskan detail keluhan, permohonan, atau aspirasi Anda..."
+          placeholder="Jelaskan detail keluhan atau aspirasi Anda..."
           value={form.description}
           onChange={(e) => setForm({ ...form, description: e.target.value })}
           className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84]"
@@ -207,33 +200,65 @@ export function LaporClient({
 
       <section className="space-y-2.5">
         <h2 className="text-sm font-extrabold">Riwayat Laporan Terbaru</h2>
-        {reports.map((r) => (
-          <div key={r.id} className="rounded-2xl bg-[#071e1a] border border-white/10 p-4 space-y-1.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] font-mono text-[#9fb7b2]">{r.ticketNumber}</p>
-                <p className="font-bold text-sm">{r.title}</p>
-              </div>
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                  r.status === "selesai"
-                    ? "bg-emerald-900/60 text-emerald-300 border border-emerald-500/30"
-                    : "bg-amber-900/60 text-amber-300 border border-amber-500/30"
-                }`}
+        {reports.map((r) => {
+          const isOpen = expandedTicketId === r.id;
+          return (
+            <div key={r.id} className="rounded-2xl bg-[#071e1a] border border-white/10 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setExpandedTicketId(isOpen ? null : r.id)}
+                className="w-full p-4 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors"
               >
-                {r.status === "selesai" ? (
-                  <CheckCircle2 className="w-3 h-3" />
-                ) : (
-                  <Clock className="w-3 h-3" />
-                )}
-                {REPORT_STATUS_LABELS[r.status] ?? r.status}
-              </span>
+                <p className="text-sm font-mono font-bold text-white">{r.ticketNumber}</p>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                    r.status === "selesai"
+                      ? "bg-emerald-900/60 text-emerald-300 border border-emerald-500/30"
+                      : "bg-amber-900/60 text-amber-300 border border-amber-500/30"
+                  }`}
+                >
+                  {r.status === "selesai" ? (
+                    <CheckCircle2 className="w-3 h-3" />
+                  ) : (
+                    <Clock className="w-3 h-3" />
+                  )}
+                  {REPORT_STATUS_LABELS[r.status] ?? r.status}
+                </span>
+              </button>
+              {isOpen && (
+                <div className="px-4 pb-4 pt-2 border-t border-white/10 space-y-2 text-xs text-[#9fb7b2]">
+                  <p>
+                    <span className="text-[#7b9993]">Jenis:</span> {r.categoryName} ·{" "}
+                    {formatTanggalIndonesia(r.createdAt)}
+                  </p>
+                  <p>
+                    <span className="text-[#7b9993]">Status:</span>{" "}
+                    {REPORT_STATUS_LABELS[r.status] ?? r.status}
+                  </p>
+                  {r.locationText && (
+                    <p>
+                      <span className="text-[#7b9993]">Lokasi:</span> {r.locationText}
+                    </p>
+                  )}
+                  <div className="rounded-xl bg-[#03110F] border border-white/10 p-3 text-[#d4e6e1] space-y-1">
+                    <p className="font-bold text-white">{r.title}</p>
+                    {r.description && (
+                      <p className="whitespace-pre-line">{r.description}</p>
+                    )}
+                  </div>
+                  {r.latestNote ? (
+                    <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/25 p-3 text-emerald-200">
+                      <p className="font-bold mb-0.5">Tanggapan Pengurus RT:</p>
+                      <p>{r.latestNote}</p>
+                    </div>
+                  ) : (
+                    <p className="italic text-[#7b9993]">Belum ada tanggapan dari pengurus RT.</p>
+                  )}
+                </div>
+              )}
             </div>
-            <p className="text-xs text-[#9fb7b2]">
-              {r.categoryName} · {formatTanggalIndonesia(r.createdAt)}
-            </p>
-          </div>
-        ))}
+          );
+        })}
       </section>
     </div>
   );

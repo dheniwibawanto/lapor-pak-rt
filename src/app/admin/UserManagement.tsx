@@ -26,7 +26,7 @@ export function UserManagement() {
     username: "",
     password: "",
     phone: "",
-    roleName: "warga",
+    roleName: "sekretaris_rt",
   });
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function UserManagement() {
   const [changingPw, setChangingPw] = useState(false);
 
   const [editUserId, setEditUserId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ name: "", username: "", phone: "", roleName: "warga" });
+  const [editForm, setEditForm] = useState({ name: "", username: "", phone: "", roleName: "sekretaris_rt" });
   const [savingEdit, setSavingEdit] = useState(false);
 
   async function loadUsers() {
@@ -67,7 +67,7 @@ export function UserManagement() {
       return;
     }
     setMsg({ type: "ok", text: `Akun "${json.data.email}" berhasil dibuat.` });
-    setNewUser({ name: "", username: "", password: "", phone: "", roleName: "warga" });
+    setNewUser({ name: "", username: "", password: "", phone: "", roleName: "sekretaris_rt" });
     setShowCreate(false);
     loadUsers();
   }
@@ -102,7 +102,7 @@ export function UserManagement() {
       name: u.name,
       username: u.email,
       phone: u.phone ?? "",
-      roleName: u.memberships[0]?.role.name ?? "warga",
+      roleName: u.memberships[0]?.role.name ?? "sekretaris_rt",
     });
   }
 
@@ -198,11 +198,9 @@ export function UserManagement() {
               onChange={(e) => setNewUser({ ...newUser, roleName: e.target.value })}
               className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2 text-sm text-white"
             >
-              <option value="warga">Warga</option>
-              <option value="petugas">Petugas</option>
+              <option value="ketua_rt">Ketua RT (Superadmin)</option>
+              <option value="bendahara_rt">Bendahara RT</option>
               <option value="sekretaris_rt">Sekretaris RT</option>
-              <option value="ketua_rt">Ketua RT</option>
-              <option value="admin_rt">Admin RT</option>
             </select>
           </div>
           <input
@@ -304,11 +302,9 @@ export function UserManagement() {
                           onChange={(e) => setEditForm({ ...editForm, roleName: e.target.value })}
                           className="rounded-xl bg-[#03110F] border border-white/15 px-3 py-1.5 text-xs text-white"
                         >
-                          <option value="warga">Warga</option>
-                          <option value="petugas">Petugas</option>
+                          <option value="ketua_rt">Ketua RT (Superadmin)</option>
+                          <option value="bendahara_rt">Bendahara RT</option>
                           <option value="sekretaris_rt">Sekretaris RT</option>
-                          <option value="ketua_rt">Ketua RT</option>
-                          <option value="admin_rt">Admin RT</option>
                         </select>
                       )}
                     </div>

@@ -216,12 +216,15 @@ function WargaContent() {
 
   const [tempForm, setTempForm] = useState({
     fullName: "",
+    nik: "",
     phone: "",
     address: "",
     familyRole: "",
   });
   const [ktpFile, setKtpFile] = useState<File | null>(null);
   const [kkFile, setKkFile] = useState<File | null>(null);
+  const [tetapKtpFile, setTetapKtpFile] = useState<File | null>(null);
+  const [tetapKkFile, setTetapKkFile] = useState<File | null>(null);
 
   async function loadData(_tab = activeTab, query = q) {
     setLoading(true);
@@ -246,10 +249,13 @@ function WargaContent() {
     e.preventDefault();
     setSaving(true);
     setMessage(null);
+    const fd = new FormData();
+    Object.entries(tetapForm).forEach(([k, v]) => fd.append(k, v));
+    if (tetapKtpFile) fd.append("ktp", tetapKtpFile);
+    if (tetapKkFile) fd.append("kk", tetapKkFile);
     const res = await fetch("/api/warga-tetap", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(tetapForm),
+      body: fd,
     });
     const json = await res.json();
     setSaving(false);
@@ -272,6 +278,8 @@ function WargaContent() {
       address: "",
       familyRole: "",
     });
+    setTetapKtpFile(null);
+    setTetapKkFile(null);
     setBirthDay("");
     setBirthMonth("");
     setBirthYear("");
@@ -286,6 +294,7 @@ function WargaContent() {
     setMessage(null);
     const fd = new FormData();
     fd.append("fullName", tempForm.fullName);
+    fd.append("nik", tempForm.nik);
     fd.append("phone", tempForm.phone);
     fd.append("address", tempForm.address);
     if (ktpFile) fd.append("ktp", ktpFile);
@@ -310,11 +319,12 @@ function WargaContent() {
       text: `Data Warga Sementara "${json.fullName}" berhasil dikirim dan menunggu verifikasi Superadmin.`,
     });
     setTempForm({
-  fullName: "",
-  phone: "",
-  address: "",
-  familyRole: "",
-});
+      fullName: "",
+      nik: "",
+      phone: "",
+      address: "",
+      familyRole: "",
+    });
     setKtpFile(null);
     setKkFile(null);
     setShowForm(false);
@@ -608,6 +618,33 @@ function WargaContent() {
               </div>
             </div>
 
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-white/90 block mb-1">
+                  Upload KTP * <span className="text-[#9fb7b2] font-normal">(JPG, PNG, PDF maks. 5 MB)</span>
+                </label>
+                <input
+                  required
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                  onChange={(e) => setTetapKtpFile(e.target.files?.[0] ?? null)}
+                  className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2 text-xs text-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-white/90 block mb-1">
+                  Upload KK * <span className="text-[#9fb7b2] font-normal">(JPG, PNG, PDF maks. 5 MB)</span>
+                </label>
+                <input
+                  required
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                  onChange={(e) => setTetapKkFile(e.target.files?.[0] ?? null)}
+                  className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2 text-xs text-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:font-bold"
+                />
+              </div>
+            </div>
+
             <button
               disabled={saving}
               type="submit"
@@ -636,6 +673,27 @@ function WargaContent() {
                 onChange={(e) => setTempForm({ ...tempForm, fullName: e.target.value })}
                 className="w-full rounded-xl bg-[#03110F] border border-white/15 px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84]"
               />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-white/90 block mb-1">NIK *</label>
+              <input
+                required
+                minLength={16}
+                maxLength={16}
+                placeholder="16 digit NIK (dienkripsi)"
+                value={tempForm.nik}
+                onChange={(e) => setTempForm({ ...tempForm, nik: e.target.value.replace(/\D/g, "") })}
+                className={`w-full rounded-xl bg-[#03110F] border px-3 py-2.5 text-sm text-white placeholder:text-[#6c8a84] ${
+                  message?.type === "err" && message.field === "nik"
+                    ? "border-[#F01825] ring-2 ring-[#F01825]/40 animate-pulse"
+                    : "border-white/15"
+                }`}
+              />
+              {message?.type === "err" && message.field === "nik" && (
+                <p className="text-[11px] font-bold text-[#ff6b74] mt-1 animate-pulse">
+                  ⚠ Periksa & perbaiki kolom NIK ini
+                </p>
+              )}
             </div>
             <div>
               <label className="text-xs font-semibold text-white/90 block mb-1">Nomor HP *</label>

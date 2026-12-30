@@ -10,7 +10,7 @@ export const createUserSchema = z.object({
   username: z.string().min(3, "Username minimal 3 karakter").max(100),
   password: z.string().min(4, "Password minimal 4 karakter"),
   phone: z.string().optional(),
-  roleName: z.enum(["warga", "petugas", "sekretaris_rt", "ketua_rt", "admin_rt"]).default("warga"),
+  roleName: z.enum(["ketua_rt", "bendahara_rt", "sekretaris_rt"]).default("sekretaris_rt"),
 });
 
 export const changePasswordSchema = z.object({
@@ -59,8 +59,9 @@ export const residentSchema = z.object({
 });
 
 export const reportSchema = z.object({
-  type: z.enum(["keluhan", "permohonan", "aspirasi"]).default("keluhan"),
-  categoryId: z.string().min(1, "Kategori wajib dipilih"),
+  type: z.enum(["keluhan", "aspirasi"]).default("keluhan"),
+  categoryId: z.string().optional().default(""),
+  reporterNik: z.string().regex(/^\d{16}$/, "NIK pelapor wajib 16 digit angka"),
   title: z.string().min(4, "Judul minimal 4 karakter").max(120),
   description: z.string().min(10, "Deskripsi minimal 10 karakter").max(2000),
   locationText: z.string().max(200).optional(),
@@ -82,7 +83,7 @@ export const reportStatusSchema = z.object({
 
 export const serviceRequestSchema = z.object({
   serviceTypeId: z.string().min(1, "Jenis surat wajib dipilih"),
-  residentId: z.string().min(1, "Nama warga wajib dipilih"),
+  nik: z.string().regex(/^\d{16}$/, "NIK wajib 16 digit angka"),
   purpose: z.string().min(5, "Keperluan surat wajib diisi").max(500),
 });
 

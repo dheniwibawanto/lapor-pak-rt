@@ -34,17 +34,43 @@ export default async function HomePage() {
   const tagline = tenant?.tagline ?? "Lingkungan Aman, Produktif, dan Berdaya";
   const leaderPhoto = tenant?.leaderPhoto ?? "/images/pak-rt-portrait.jpg";
 
-  const [residentCount, reportCount, doneCount, unreadNotifs, programs] = tenantId
+  const [
+    permanentCount,
+    temporaryCount,
+    reportCount,
+    doneCount,
+    unreadNotifs,
+    programs,
+    announcements,
+  ] = tenantId
     ? await Promise.all([
-        prisma.resident.count({ where: { tenantId, residencyStatus: "aktif" } }),
+        prisma.permanentResident.count({
+          where: { tenantId, verificationStatus: "selesai" },
+        }),
+        prisma.temporaryResident.count({
+          where: { tenantId, verificationStatus: "selesai" },
+        }),
         prisma.report.count({ where: { tenantId } }),
         prisma.report.count({ where: { tenantId, status: "selesai" } }),
         session
           ? prisma.notification.count({ where: { userId: session.userId, readAt: null } })
           : Promise.resolve(1),
         prisma.program.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" }, take: 3 }),
+        prisma.announcement.findMany({
+          where: { tenantId, status: "terbit" },
+          orderBy: [{ isPriority: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
+          take: 20,
+        }),
       ])
-    : [0, 0, 0, 0, []];
+    : [0, 0, 0, 0, 0, [], []];
+
+  const residentCount = permanentCount + temporaryCount;
+  const infoAnnouncements = announcements
+    .filter((a) => a.category !== "Unggulan")
+    .slice(0, 5);
+  const featuredAnnouncements = announcements
+    .filter((a) => a.category === "Unggulan")
+    .slice(0, 5);
 
   const programIcons = [Shield, Sprout, Store];
 
@@ -175,67 +201,149 @@ export default async function HomePage() {
           </Link>
         </section>
 
-        {/* 2 Wide Action Cards */}
-        <section className="grid grid-cols-2 gap-3 sm:gap-4">
+        {/* Wide Action Card: Keluhan Warga */}
+        <section>
           <Link
             href="/lapor"
             className="rounded-2xl bg-gradient-to-r from-[#8f1820] to-[#3a0d11] border border-[#F01825]/35 px-4 py-4 flex items-center gap-3 hover:border-[#F01825]/70 transition-colors active:scale-[0.98]"
           >
             <Megaphone className="w-9 h-9 text-white shrink-0" />
             <span className="text-sm sm:text-base font-extrabold leading-tight text-white">
-              Keluhan<br />Warga
-            </span>
-          </Link>
-
-          <Link
-            href="/informasi"
-            className="rounded-2xl bg-gradient-to-r from-[#4b4768] to-[#26233a] border border-purple-300/20 px-4 py-4 flex items-center gap-3 hover:border-purple-300/50 transition-colors active:scale-[0.98]"
-          >
-            <div className="w-9 h-9 rounded-full border-2 border-white flex items-center justify-center shrink-0">
-              <Info className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-sm sm:text-base font-extrabold leading-tight text-white">
-              Informasi<br />Warga
+              Keluhan & Aspirasi Warga
             </span>
           </Link>
         </section>
 
-        {/* Program Unggulan RT */}
-        <section>
-          <div className="flex items-center gap-2 mb-3">
+        {/* Informasi Terbaru langsung tampil di Beranda */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Info className="w-5 h-5 text-purple-300" />
+              <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
+                Informasi Terbaru {rtLabel}
+              </h2>
+            </div>
+            <Link
+              href="/informasi"
+              className="text-xs font-semibold text-[#9fb7b2] hover:text-white transition-colors"
+            >
+              Lihat semua →
+            </Link>
+          </div>
+
+          {infoAnnouncements.length === 0 ? (
+            <div className="rounded-2xl bg-[#071e1a] border border-white/10 p-4 text-xs text-[#9fb7b2]">
+              Belum ada informasi terbaru saat ini.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {infoAnnouncements.map((a) => {
+                const match = a.content.match(/\[LAMPIRAN\](\/[^\s]+)/i);
+                const attachmentUrl = match?.[1] ?? null;
+                const isImage = Boolean(
+                  attachmentUrl && /\.(png|jpe?g|webp|gif)$/i.test(attachmentUrl)
+                );
+                const isPdf = Boolean(attachmentUrl && /\.pdf$/i.test(attachmentUrl));
+                return (
+                  <Link
+                    key={a.id}
+                    href={`/informasi?id=${a.id}`}
+                    className="group block space-y-2"
+                  >
+                    <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#071e1a] border border-white/10 group-hover:border-purple-300/50 transition-colors">
+                      {isImage && attachmentUrl ? (
+                        <img
+                          src={attachmentUrl}
+                          alt={a.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#0f2e28] to-[#051613] text-[#9fb7b2] gap-1">
+                          {isPdf ? (
+                            <FileText className="w-6 h-6 text-[#F01825]" />
+                          ) : (
+                            <Info className="w-6 h-6 text-purple-300" />
+                          )}
+                          <span className="text-[10px] font-bold uppercase tracking-wide">
+                            {isPdf ? "Dokumen PDF" : a.isPriority ? "Penting" : a.category}
+                          </span>
+                        </div>
+                      )}
+                      {a.isPriority && (
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#F01825] text-white text-[9px] font-black uppercase">
+                          Penting
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-bold text-xs leading-snug text-white group-hover:text-purple-200 line-clamp-2 transition-colors">
+                      {a.title}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Program Unggulan RT (from announcements with category = "Unggulan") */}
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
             <span className="w-1.5 h-5 rounded-full bg-[#F01825]" />
             <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
               Program Unggulan {rtLabel}
             </h2>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-            {programs.map((prog, idx) => {
-              const Icon = programIcons[idx] ?? Shield;
-              return (
-                <Link
-                  key={prog.id}
-                  href={`/program/${prog.slug}`}
-                  className="group relative rounded-2xl overflow-hidden border border-[#F01825]/80 bg-[#061513] aspect-[4/3.6] hover:border-[#F01825] transition-all"
-                >
-                  <img
-                    src={prog.coverImage ?? "/images/program-cctv.png"}
-                    alt={prog.name}
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#03110F] via-[#03110F]/45 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-2 sm:p-3 flex items-center gap-1.5">
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 border-[#F01825] bg-[#1e0709]/90 flex items-center justify-center shrink-0">
-                      <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
+          {featuredAnnouncements.length === 0 ? (
+            <div className="rounded-2xl bg-[#071e1a] border border-white/10 p-4 text-xs text-[#9fb7b2]">
+              Belum ada program unggulan. Tambahkan dari Panel Pengurus → Pengumuman dengan kategori <strong className="text-white">Unggulan</strong>.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {featuredAnnouncements.map((a) => {
+                const match = a.content.match(/\[LAMPIRAN\](\/[^\s]+)/i);
+                const attachmentUrl = match?.[1] ?? null;
+                const isImage = Boolean(
+                  attachmentUrl && /\.(png|jpe?g|webp|gif)$/i.test(attachmentUrl)
+                );
+                const isPdf = Boolean(attachmentUrl && /\.pdf$/i.test(attachmentUrl));
+                return (
+                  <Link
+                    key={a.id}
+                    href={`/informasi?id=${a.id}`}
+                    className="group block space-y-2"
+                  >
+                    <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#071e1a] border border-[#F01825]/50 group-hover:border-[#F01825] transition-colors">
+                      {isImage && attachmentUrl ? (
+                        <img
+                          src={attachmentUrl}
+                          alt={a.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#2a0a0d] to-[#051613] text-[#9fb7b2] gap-1">
+                          {isPdf ? (
+                            <FileText className="w-6 h-6 text-[#F01825]" />
+                          ) : (
+                            <Shield className="w-6 h-6 text-[#F01825]" />
+                          )}
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-white/80">
+                            {isPdf ? "Dokumen PDF" : "Unggulan"}
+                          </span>
+                        </div>
+                      )}
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#F01825] text-white text-[9px] font-black uppercase">
+                        Unggulan
+                      </span>
                     </div>
-                    <span className="text-[11px] sm:text-xs font-extrabold leading-tight text-white drop-shadow line-clamp-2">
-                      {prog.name}
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+                    <p className="font-bold text-xs leading-snug text-white group-hover:text-red-200 line-clamp-2 transition-colors">
+                      {a.title}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Statistik Layanan (real DB counts) */}
@@ -248,7 +356,10 @@ export default async function HomePage() {
           </div>
 
           <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-            <div className="rounded-2xl bg-[#07261c] border border-emerald-500/20 p-3 flex items-center gap-2.5">
+            <Link
+              href="/warga"
+              className="rounded-2xl bg-[#07261c] border border-emerald-500/20 hover:border-emerald-400/50 p-3 flex items-center gap-2.5 transition-colors"
+            >
               <Users className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-300 shrink-0" />
               <div className="min-w-0">
                 <p className="text-[10px] sm:text-xs text-[#b9d6cc] leading-tight">
@@ -258,31 +369,37 @@ export default async function HomePage() {
                   {residentCount}
                 </p>
               </div>
-            </div>
+            </Link>
 
-            <div className="rounded-2xl bg-[#08262d] border border-cyan-400/20 p-3 flex items-center gap-2.5">
+            <Link
+              href="/lapor"
+              className="rounded-2xl bg-[#08262d] border border-cyan-400/20 hover:border-cyan-400/50 p-3 flex items-center gap-2.5 transition-colors"
+            >
               <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-cyan-300 shrink-0" />
               <div className="min-w-0">
                 <p className="text-[10px] sm:text-xs text-[#b9d2d6] leading-tight">
-                  Laporan / Permohonan
+                  Laporan Masuk
                 </p>
                 <p className="text-xl sm:text-2xl font-black text-white tabular-nums">
                   {reportCount}
                 </p>
               </div>
-            </div>
+            </Link>
 
-            <div className="rounded-2xl bg-[#072618] border border-emerald-400/25 p-3 flex items-center gap-2.5">
+            <Link
+              href="/lapor"
+              className="rounded-2xl bg-[#072618] border border-emerald-400/25 hover:border-emerald-400/60 p-3 flex items-center gap-2.5 transition-colors"
+            >
               <CheckCircle2 className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-400 shrink-0" />
               <div className="min-w-0">
                 <p className="text-[10px] sm:text-xs text-[#b9d6c2] leading-tight">
-                  Selesai
+                  Selesai Ditanggapi
                 </p>
                 <p className="text-xl sm:text-2xl font-black text-white tabular-nums">
                   {doneCount}
                 </p>
               </div>
-            </div>
+            </Link>
           </div>
         </section>
       </div>

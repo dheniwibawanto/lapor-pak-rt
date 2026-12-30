@@ -184,6 +184,8 @@ export function AnnouncementEditor({ initialItems }: { initialItems: Announcemen
             onChange={(e) => setForm({ ...form, category: e.target.value })}
             className="rounded-xl bg-[#03110F] border border-white/15 px-3 py-2 text-sm text-white"
           >
+            <option value="Informasi">Informasi</option>
+            <option value="Unggulan">Unggulan</option>
             <option value="Umum">Umum</option>
             <option value="Kerja Bakti">Kerja Bakti</option>
             <option value="Keamanan">Keamanan</option>
@@ -320,59 +322,63 @@ export function AnnouncementEditor({ initialItems }: { initialItems: Announcemen
                 </div>
               </div>
             ) : (
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3b3556] text-purple-100 mb-1">
-                    {item.isPriority && <Pin className="w-2.5 h-2.5" />}
-                    {item.category}
-                  </span>
-                  <p className="font-bold text-sm">{item.title}</p>
-                  {item.publishedAt && (
-                    <p className="text-[11px] text-[#7b9993]">
-                      {formatHariTanggal(item.publishedAt)}
-                    </p>
-                  )}
-                  <p className="text-xs text-[#9fb7b2] mt-0.5">{splitContent(item.content).text}</p>
-                  {splitContent(item.content).attachment && (
-                    /\.(jpe?g|png|webp|gif|bmp)$/i.test(splitContent(item.content).attachment!) ? (
-                      <a href={splitContent(item.content).attachment!} target="_blank" rel="noreferrer" className="inline-block mt-2">
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3b3556] text-purple-100 mb-1">
+                      {item.isPriority && <Pin className="w-2.5 h-2.5" />}
+                      {item.category}
+                    </span>
+                    <p className="font-bold text-sm">{item.title}</p>
+                    {item.publishedAt && (
+                      <p className="text-[11px] text-[#7b9993]">
+                        {formatHariTanggal(item.publishedAt)}
+                      </p>
+                    )}
+                    <p className="text-xs text-[#9fb7b2] mt-0.5">{splitContent(item.content).text}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onClick={() => startEdit(item)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white">
+                      <Pencil className="w-3 h-3" /> Edit
+                    </button>
+                    <button type="button" onClick={() => handleDelete(item.id, item.title)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-900/60 hover:bg-[#F01825] text-[11px] font-bold text-red-100">
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+                {splitContent(item.content).attachment && (
+                  /\.(jpe?g|png|webp|gif|bmp)$/i.test(splitContent(item.content).attachment!) ? (
+                    <div className="flex justify-center pt-1">
+                      <a href={splitContent(item.content).attachment!} target="_blank" rel="noreferrer" className="inline-block max-w-full">
                         <img
                           src={splitContent(item.content).attachment!}
                           alt={item.title}
-                          className="w-44 max-h-32 rounded-xl border border-white/10 object-cover hover:opacity-90 transition"
+                          className="w-auto max-w-full h-auto max-h-[360px] rounded-xl border border-white/10 object-contain bg-[#03110F] hover:opacity-90 transition"
                         />
                       </a>
-                    ) : /\.pdf$/i.test(splitContent(item.content).attachment!) ? (
-                      <div className="space-y-1 mt-2">
-                        <iframe
-                          src={splitContent(item.content).attachment!}
-                          title={item.title}
-                          className="w-full max-w-xs h-40 rounded-xl border border-white/10 bg-white"
-                        />
-                        <a href={splitContent(item.content).attachment!} target="_blank" rel="noreferrer" className="inline-block text-[11px] font-bold text-emerald-300 underline">
-                          Buka PDF Ukuran Penuh
-                        </a>
-                      </div>
-                    ) : (
-                      <a
-                        href={splitContent(item.content).attachment!}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-emerald-300"
-                      >
-                        📄 Preview / Unduh {splitContent(item.content).attachment!.split("/").pop()}
+                    </div>
+                  ) : /\.pdf$/i.test(splitContent(item.content).attachment!) ? (
+                    <div className="space-y-1.5 pt-1 flex flex-col items-center">
+                      <iframe
+                        src={splitContent(item.content).attachment!}
+                        title={item.title}
+                        className="w-full max-w-2xl aspect-[4/3] max-h-[520px] rounded-xl border border-white/10 bg-white"
+                      />
+                      <a href={splitContent(item.content).attachment!} target="_blank" rel="noreferrer" className="inline-block text-[11px] font-bold text-emerald-300 underline">
+                        Buka PDF Ukuran Penuh
                       </a>
-                    )
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onClick={() => startEdit(item)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white">
-                    <Pencil className="w-3 h-3" /> Edit
-                  </button>
-                  <button type="button" onClick={() => handleDelete(item.id, item.title)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-900/60 hover:bg-[#F01825] text-[11px] font-bold text-red-100">
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
+                    </div>
+                  ) : (
+                    <a
+                      href={splitContent(item.content).attachment!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-emerald-300"
+                    >
+                      📄 Preview / Unduh {splitContent(item.content).attachment!.split("/").pop()}
+                    </a>
+                  )
+                )}
               </div>
             )}
             </div>

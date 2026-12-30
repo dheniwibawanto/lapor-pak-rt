@@ -8,9 +8,16 @@ import { LogIn, X, LogOut, ShieldCheck } from "lucide-react";
 interface LoginModalButtonProps {
   userName?: string | null;
   isSuperadmin?: boolean;
+  className?: string;
+  onSuccess?: () => void;
 }
 
-export function LoginModalButton({ userName, isSuperadmin }: LoginModalButtonProps) {
+export function LoginModalButton({
+  userName,
+  isSuperadmin,
+  className,
+  onSuccess,
+}: LoginModalButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -41,6 +48,7 @@ export function LoginModalButton({ userName, isSuperadmin }: LoginModalButtonPro
     setOpen(false);
     setEmail("");
     setPassword("");
+    onSuccess?.();
     router.refresh();
   }
 
@@ -55,7 +63,10 @@ export function LoginModalButton({ userName, isSuperadmin }: LoginModalButtonPro
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F01825] hover:bg-[#d1121e] text-white text-xs font-bold shadow transition-colors"
+        className={
+          className ||
+          "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F01825] hover:bg-[#d1121e] text-white text-xs font-bold shadow transition-colors"
+        }
       >
         <LogIn className="w-3.5 h-3.5" />
         {userName ? userName.split(" ")[0] : "Login"}

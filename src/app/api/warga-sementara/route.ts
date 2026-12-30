@@ -4,6 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession, getDefaultTenant, logAudit } from "@/lib/auth";
+import { encryptSensitive } from "@/lib/crypto";
 
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -101,6 +102,7 @@ export async function POST(req: Request) {
 
     const formData = await req.formData();
     const fullName = String(formData.get("fullName") ?? "").trim();
+    const nik = String(formData.get("nik") ?? "").trim();
     const phone = String(formData.get("phone") ?? "").trim();
     const address = String(formData.get("address") ?? "").trim();
     const ktpFile = formData.get("ktp");
@@ -109,6 +111,12 @@ export async function POST(req: Request) {
     if (fullName.length < 2) {
       return NextResponse.json(
         { error: "Nama lengkap wajib diisi.", field: "fullName" },
+        { status: 400 }
+      );
+    }
+    if (!/^\d{16}$/.test(nik)) {
+      return NextResponse.json(
+        { error: "NIK wajib 16 digit angka.", field: "nik" },
         { status: 400 }
       );
     }
@@ -153,6 +161,8 @@ export async function POST(req: Request) {
       data: {
         tenantId,
         fullName,
+        nikEncrypted: encryptSensitive(nik),
+        nikLast4: nik.slice(-4),
         phone,
         address,
         ktpUrl,

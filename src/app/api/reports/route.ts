@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession, getDefaultTenant, logAudit } from "@/lib/auth";
 import { reportSchema } from "@/lib/validators";
+import { decryptSensitive } from "@/lib/crypto";
 
 async function resolveContext() {
   const session = await getCurrentSession();
@@ -49,10 +50,55 @@ export async function POST(req: Request) {
     }
 
     const d = parsed.data;
+    const last4 = d.reporterNik.slice(-4);
+
+    const [permanentCandidates, temporaryCandidates] = await Promise.all([
+      prisma.permanentResident.findMany({
+        where: { tenantId, nikLast4: last4 },
+        select: { nikEncrypted: true },
+      }),
+      prisma.temporaryResident.findMany({
+        where: { tenantId, nikLast4: last4 },
+        select: { nikEncrypted: true },
+      }),
+    ]);
+
+    const isRegistered =
+      permanentCandidates.some((r) => r.nikEncrypted && decryptSensitive(r.nikEncrypted) === d.reporterNik) ||
+      temporaryCandidates.some((r) => r.nikEncrypted && decryptSensitive(r.nikEncrypted) === d.reporterNik);
+
+    if (!isRegistered) {
+      return NextResponse.json(
+        {
+          error:
+            "NIK Anda belum terdaftar di data warga tetap maupun sementara. Silakan daftarkan data warga terlebih dahulu sebelum membuat laporan.",
+        },
+        { status: 403 }
+      );
+    }
+
     const rtCode = rtLabel.replace(/\s+/g, "").toUpperCase();
     const year = new Date().getFullYear();
 
     const created = await prisma.$transaction(async (tx) => {
+      let categoryId = d.categoryId?.trim();
+      if (!categoryId) {
+        const categoryName = d.type === "aspirasi" ? "Aspirasi" : "Keluhan";
+        const existingCategory = await tx.reportCategory.findUnique({
+          where: { tenantId_name: { tenantId, name: categoryName } },
+          select: { id: true },
+        });
+        if (existingCategory) {
+          categoryId = existingCategory.id;
+        } else {
+          const createdCategory = await tx.reportCategory.create({
+            data: { tenantId, name: categoryName, isActive: true },
+            select: { id: true },
+          });
+          categoryId = createdCategory.id;
+        }
+      }
+
       const count = await tx.report.count({ where: { tenantId } });
       const ticketNumber = `TKT-${rtCode}-${year}-${String(count + 1).padStart(4, "0")}`;
 
@@ -60,7 +106,7 @@ export async function POST(req: Request) {
         data: {
           tenantId,
           ticketNumber,
-          categoryId: d.categoryId,
+          categoryId,
           type: d.type,
           title: d.title.trim(),
           description: d.description.trim(),

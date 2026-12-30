@@ -84,11 +84,11 @@ export async function getCurrentSession(): Promise<AuthSession | null> {
 }
 
 export function isStaffRole(roleName: string): boolean {
-  return ["admin_rt", "ketua_rt", "sekretaris_rt", "petugas"].includes(roleName);
+  return ["admin_rt", "ketua_rt", "sekretaris_rt", "bendahara_rt", "petugas"].includes(roleName);
 }
 
 export function canManageRt(roleName: string): boolean {
-  return ["admin_rt", "ketua_rt", "sekretaris_rt"].includes(roleName);
+  return ["admin_rt", "ketua_rt", "sekretaris_rt", "bendahara_rt"].includes(roleName);
 }
 
 export async function logAudit(params: {
@@ -109,4 +109,20 @@ export async function logAudit(params: {
       metadataJson: JSON.stringify(params.metadata ?? {}),
     },
   });
+
+  // Simpan maksimal 10 log terbaru agar tidak memenuhi storage
+  const latest = await prisma.auditLog.findMany({
+    where: { tenantId: params.tenantId ?? null },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+    take: 10,
+  });
+  if (latest.length === 10) {
+    await prisma.auditLog.deleteMany({
+      where: {
+        tenantId: params.tenantId ?? null,
+        id: { notIn: latest.map((l) => l.id) },
+      },
+    });
+  }
 }

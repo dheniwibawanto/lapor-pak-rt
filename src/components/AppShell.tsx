@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, LayoutGrid, Plus, Info, User, FileText, Users, ShieldCheck, LogOut } from "lucide-react";
+import { Home, LayoutGrid, Plus, Info, User, FileText, Users, ShieldCheck, LogOut, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { LoginModalButton } from "@/components/LoginModalButton";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -123,11 +124,22 @@ export function AppShell({ children, rtLabel = "RT 4", isSuperadmin: initialSupe
               </button>
             </div>
           ) : (
-            <div className="rounded-xl bg-white/5 border border-white/10 p-2.5 text-[11px] text-[#9fb7b2]">
-              <p className="font-bold text-white/80">
-                {checked ? "Mode Umum" : "Memeriksa..."}
-              </p>
-              <p className="text-[10px]">Belum login admin</p>
+            <div className="rounded-xl bg-white/5 border border-white/10 p-2.5 space-y-2 text-[11px] text-[#9fb7b2]">
+              <div>
+                <p className="font-bold text-white/80">
+                  {checked ? "Mode Umum" : "Memeriksa..."}
+                </p>
+                <p className="text-[10px]">Belum login admin</p>
+              </div>
+              <LoginModalButton
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F01825] hover:bg-[#d1121e] text-white text-xs font-bold shadow transition-colors"
+                onSuccess={() => {
+                  fetch("/api/auth/me")
+                    .then((r) => r.json())
+                    .then((json) => setMe(json.user ?? null))
+                    .catch(() => {});
+                }}
+              />
             </div>
           )}
         </div>
@@ -135,7 +147,20 @@ export function AppShell({ children, rtLabel = "RT 4", isSuperadmin: initialSupe
 
       {/* Main Content */}
       <main className="flex-1 lg:pl-64 pb-24 lg:pb-10 w-full">
-        <div className="mx-auto max-w-md lg:max-w-4xl">{children}</div>
+        <div className="mx-auto max-w-md lg:max-w-4xl">
+          {pathname !== "/" && (
+            <div className="px-4 lg:px-8 pt-4">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-[#d4e6e1] hover:text-white transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Kembali ke Beranda
+              </Link>
+            </div>
+          )}
+          {children}
+        </div>
       </main>
 
       {/* Mobile Bottom Navigation (matches reference screenshot) */}
